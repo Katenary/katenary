@@ -140,8 +140,8 @@ metadata:
     katenary.io/compose-hash: b181c3cf03c4ad2367db303974abefc6e44c3cd3
     katenary.io/version: master
   {{- if .Values.web.ingress.annotations -}}
-      {{- toYaml .Values.web.ingress.annotations | nindent 6 }}
-      {{- end }}
+    {{- toYaml .Values.web.ingress.annotations | nindent 4 }}
+    {{- end }}
   labels:
     {{- include "ingressroute.labels" . | nindent 4 }}
     app.kubernetes.io/component: web
@@ -180,8 +180,8 @@ metadata:
     katenary.io/compose-hash: b181c3cf03c4ad2367db303974abefc6e44c3cd3
     katenary.io/version: master
   {{- if .Values.web.ingress.annotations -}}
-      {{- toYaml .Values.web.ingress.annotations | nindent 6 }}
-      {{- end }}
+    {{- toYaml .Values.web.ingress.annotations | nindent 4 }}
+    {{- end }}
   labels:
     {{- include "ingressroute.labels" . | nindent 4 }}
     app.kubernetes.io/component: web

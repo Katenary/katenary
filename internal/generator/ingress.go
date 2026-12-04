@@ -71,8 +71,8 @@ func ingressAnnotationsBlock(line, serviceName string) (string, bool) {
 	}
 	indent := strings.Repeat(" ", utils.CountStartingSpaces(line))
 	content := indent + `{{- if .Values.` + serviceName + `.ingress.annotations -}}` + "\n" +
-		indent + `    {{- toYaml .Values.` + serviceName + `.ingress.annotations | nindent __indent__ }}` + "\n" +
-		indent + `    {{- end }}` + "\n" +
+		indent + `  {{- toYaml .Values.` + serviceName + `.ingress.annotations | nindent __indent__ }}` + "\n" +
+		indent + `  {{- end }}` + "\n" +
 		line
 	return content, true
 }

@@ -146,8 +146,8 @@ metadata:
     katenary.io/compose-hash: a8d12e2495fb5800825b958640e126146bb155d8
     katenary.io/version: master
   {{- if .Values.api.ingress.annotations -}}
-      {{- toYaml .Values.api.ingress.annotations | nindent 6 }}
-      {{- end }}
+    {{- toYaml .Values.api.ingress.annotations | nindent 4 }}
+    {{- end }}
   labels:
     {{- include "conditional.labels" . | nindent 4 }}
     app.kubernetes.io/component: api
@@ -189,8 +189,8 @@ metadata:
     katenary.io/compose-hash: a8d12e2495fb5800825b958640e126146bb155d8
     katenary.io/version: master
   {{- if .Values.api.ingress.annotations -}}
-      {{- toYaml .Values.api.ingress.annotations | nindent 6 }}
-      {{- end }}
+    {{- toYaml .Values.api.ingress.annotations | nindent 4 }}
+    {{- end }}
   labels:
     {{- include "conditional.labels" . | nindent 4 }}
     app.kubernetes.io/component: api
