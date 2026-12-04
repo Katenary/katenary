@@ -59,3 +59,35 @@ func TestParse(t *testing.T) {
 		t.Fatal("Expected project to be not nil")
 	}
 }
+
+func TestParseAppendsOverrideFile(t *testing.T) {
+	dir := t.TempDir()
+	t.Chdir(dir)
+
+	base := "services:\n  app:\n    image: nginx:latest\n"
+	override := "services:\n  app:\n    environment:\n      FOO: bar\n"
+	if err := os.WriteFile("compose.yaml", []byte(base), 0o644); err != nil {
+		t.Fatalf("Failed to write compose file: %s", err.Error())
+	}
+	if err := os.WriteFile("compose.katenary.yaml", []byte(override), 0o644); err != nil {
+		t.Fatalf("Failed to write override file: %s", err.Error())
+	}
+
+	// Explicitly giving the compose file must not prevent the override file
+	// discovery (the CLI always provides compose file names).
+	project, err := Parse(nil, nil, "compose.yaml")
+	if err != nil {
+		t.Fatalf("Failed to parse compose files: %s", err.Error())
+	}
+
+	svc, ok := project.Services["app"]
+	if !ok {
+		t.Fatal("Expected service app to be present")
+	}
+	if v := svc.Environment["FOO"]; v == nil || *v != "bar" {
+		t.Errorf("Expected override environment FOO=bar, got %#v", svc.Environment)
+	}
+	if len(project.ComposeFiles) != 2 {
+		t.Errorf("Expected 2 compose files, got %v", project.ComposeFiles)
+	}
+}

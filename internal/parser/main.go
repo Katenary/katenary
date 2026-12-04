@@ -3,6 +3,7 @@ package parser
 
 import (
 	"context"
+	"os"
 	"path/filepath"
 
 	"github.com/compose-spec/compose-go/v2/cli"
@@ -28,8 +29,8 @@ func init() {
 
 // Parse compose files and return a project. The project is parsed with dotenv, osenv and profiles.
 func Parse(profiles []string, envFiles []string, dockerComposeFile ...string) (*types.Project, error) {
-	if len(dockerComposeFile) == 0 {
-		cli.DefaultOverrideFileNames = append(cli.DefaultOverrideFileNames, dockerComposeFile...)
+	if len(dockerComposeFile) > 0 {
+		dockerComposeFile = appendOverrideFile(dockerComposeFile)
 	}
 
 	// resolve absolute paths of envFiles
@@ -61,4 +62,25 @@ func Parse(profiles []string, envFiles []string, dockerComposeFile ...string) (*
 	}
 	ctx := context.TODO()
 	return cli.ProjectFromOptions(ctx, options)
+}
+
+// appendOverrideFile adds the first existing override file (compose.katenary.yaml,
+// compose.override.yaml, podman-compose.yaml, ...) to the list of compose files.
+// compose-go only discovers override files when it discovers the default compose
+// file itself, so explicitly given compose files would otherwise skip them.
+func appendOverrideFile(files []string) []string {
+	seen := make(map[string]struct{}, len(files))
+	for _, f := range files {
+		seen[filepath.Base(f)] = struct{}{}
+	}
+	for _, name := range cli.DefaultOverrideFileNames {
+		if _, ok := seen[name]; ok {
+			continue
+		}
+		if _, err := os.Stat(name); err != nil {
+			continue
+		}
+		return append(files, name)
+	}
+	return files
 }
