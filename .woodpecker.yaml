@@ -7,8 +7,9 @@
 # Required secrets (repository or organization level):
 #   registry_user      Forgejo user allowed to write packages on repo.katenary.io
 #   registry_password  Token for that user (registry + package API)
-#   CACHE_S3_ACCESS_KEY / CACHE_S3_SECRET_KEY
-#                      Scaleway S3 credentials for the Go module/build cache
+#
+# The Go steps use the shared Fyne CI image and the in-cluster build cache
+# (GOCACHEPROG), so no S3 credentials are needed.
 
 when:
   # Pull requests may target any branch (develop, master, feature...).
@@ -25,74 +26,31 @@ when:
 
 steps:
   # ---------------------------------------------------------------------------
-  # Go cache (push only: secrets are not available to pull requests)
-  # ---------------------------------------------------------------------------
-  - name: cache-restore
-    image: docker.io/rclone/rclone:1.75.2
-    when:
-      - event: push
-    failure: ignore
-    environment:
-      RCLONE_CONFIG_C_TYPE: s3
-      RCLONE_CONFIG_C_PROVIDER: Scaleway
-      RCLONE_CONFIG_C_ENDPOINT: https://s3.fr-par.scw.cloud
-      RCLONE_CONFIG_C_REGION: fr-par
-      RCLONE_CONFIG_C_ACCESS_KEY_ID:
-        from_secret: CACHE_S3_ACCESS_KEY
-      RCLONE_CONFIG_C_SECRET_ACCESS_KEY:
-        from_secret: CACHE_S3_SECRET_KEY
-    commands:
-      - export KEY="go-$(sha256sum go.sum | cut -c1-16)"
-      - mkdir -p .cache/go-mod .cache/go-build
-      - rclone copy "c:m3d-woodpecker-cache/${CI_REPO}/go-mod/$${KEY}" .cache/go-mod --transfers 8 || true
-      - rclone copy "c:m3d-woodpecker-cache/${CI_REPO}/go-build/${CI_COMMIT_BRANCH}" .cache/go-build --transfers 8 || true
-
-  # ---------------------------------------------------------------------------
   # Tests (Gitea: go-test.yaml)
   # ---------------------------------------------------------------------------
   - name: tests
-    image: docker.io/library/golang:1.25
+    image: &go_image git.metal3d.org/infra/ci-images/fyne:ci
     when:
       - event: [pull_request, push]
-    environment:
+    environment: &go_cache
       CGO_ENABLED: "0"
+      CACHEPROG_REMOTE_STORAGE_TYPE: http
+      CACHEPROG_HTTP_STORAGE_BASE_URL: http://gomodcache.cicd.svc.cluster.local:8080/
     commands:
-      - export GOMODCACHE="$PWD/.cache/go-mod"
-      - export GOCACHE="$PWD/.cache/go-build"
       - command -v helm || curl -sSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-4 | bash -s -- --version v4.2.2
       - go mod tidy
       - go vet ./...
       - go test -tags ci -coverprofile=coverprofile.out -v ./...
       - go tool cover -func=coverprofile.out
 
-  - name: cache-save
-    image: docker.io/rclone/rclone:1.75.2
-    when:
-      - event: push
-    failure: ignore
-    environment:
-      RCLONE_CONFIG_C_TYPE: s3
-      RCLONE_CONFIG_C_PROVIDER: Scaleway
-      RCLONE_CONFIG_C_ENDPOINT: https://s3.fr-par.scw.cloud
-      RCLONE_CONFIG_C_REGION: fr-par
-      RCLONE_CONFIG_C_ACCESS_KEY_ID:
-        from_secret: CACHE_S3_ACCESS_KEY
-      RCLONE_CONFIG_C_SECRET_ACCESS_KEY:
-        from_secret: CACHE_S3_SECRET_KEY
-    commands:
-      - export KEY="go-$(sha256sum go.sum | cut -c1-16)"
-      - rclone copy .cache/go-mod "c:m3d-woodpecker-cache/${CI_REPO}/go-mod/$${KEY}" --transfers 8 || true
-      - rclone copy .cache/go-build "c:m3d-woodpecker-cache/${CI_REPO}/go-build/${CI_COMMIT_BRANCH}" --transfers 8 || true
-
   # ---------------------------------------------------------------------------
   # Release binaries and packages (Gitea: build-and-package.yaml)
   # ---------------------------------------------------------------------------
   - name: release-binaries
-    image: docker.io/library/golang:1.25
+    image: *go_image
     when:
       - event: tag
-    environment:
-      CGO_ENABLED: "0"
+    environment: *go_cache
     commands:
       - apt-get update && apt-get install -y --no-install-recommends rpm zstd libarchive-tools binutils ruby curl
       - gem install fpm --no-document
@@ -143,11 +101,10 @@ steps:
         done
 
   - name: release-windows
-    image: docker.io/library/golang:1.25
+    image: *go_image
     when:
       - event: tag
-    environment:
-      CGO_ENABLED: "0"
+    environment: *go_cache
     commands:
       - apt-get update && apt-get install -y --no-install-recommends nsis curl ca-certificates unzip
       - |
